@@ -124,9 +124,15 @@ class DatabaseHelper {
   /// Returns all menu items ordered by category, then name.
   Future<List<FoodItem>> getFoodItems() async {
     final db = await database;
+    final categoryRank = [
+      for (var i = 0; i < MenuCategory.all.length; i++)
+        "WHEN '${MenuCategory.all[i]}' THEN $i",
+    ].join(' ');
     final rows = await db.query(
       tableFoodItems,
-      orderBy: 'category COLLATE NOCASE, name COLLATE NOCASE',
+      orderBy:
+          'CASE category $categoryRank ELSE ${MenuCategory.all.length} '
+          'END, category COLLATE NOCASE, name COLLATE NOCASE',
     );
     return rows.map(FoodItem.fromMap).toList();
   }

@@ -182,8 +182,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
       children: [
         _buildInputs(),
         _buildSummaryBar(),
-        Expanded(child: _buildItemList()),
         _buildSaveBar(),
+        Expanded(child: _buildItemList()),
       ],
     );
   }
@@ -271,16 +271,22 @@ class _PlannerScreenState extends State<PlannerScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Total: ${formatMoney(_selection.total)}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            Flexible(
+              child: Text(
+                'Total: ${formatMoney(_selection.total)}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
-            Text(
-              target == null
-                  ? 'No target set'
-                  : over
-                  ? 'Over target by ${formatMoney(-_selection.remaining)}'
-                  : 'Remaining: ${formatMoney(_selection.remaining)}',
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                target == null
+                    ? 'No target set'
+                    : over
+                    ? 'Over target by ${formatMoney(-_selection.remaining)}'
+                    : 'Remaining: ${formatMoney(_selection.remaining)}',
+                textAlign: TextAlign.right,
+              ),
             ),
           ],
         ),

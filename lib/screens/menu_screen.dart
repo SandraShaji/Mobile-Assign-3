@@ -35,7 +35,9 @@ class _MenuScreenState extends State<MenuScreen> {
   /// Re-queries the menu after any database change.
   void _reload() {
     if (!mounted) return;
-    setState(() => _itemsFuture = _db.getFoodItems());
+    setState(() {
+      _itemsFuture = _db.getFoodItems();
+    });
   }
 
   /// Opens the form to add a new item and inserts it.
