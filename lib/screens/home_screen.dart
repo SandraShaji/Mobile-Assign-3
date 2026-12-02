@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/app_logo.dart';
+import 'menu_screen.dart';
 
-/// Landing screen of the app.
+/// Main screen of the app.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -19,21 +20,7 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
       ),
-      body: const Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppLogo(size: 96),
-            SizedBox(height: 16),
-            Text(
-              'Chipotle Order Planner',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Text('Plan your daily burrito budget.'),
-          ],
-        ),
-      ),
+      body: const MenuScreen(),
     );
   }
 }
