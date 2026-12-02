@@ -3,6 +3,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:chipotle_planner/data/database_helper.dart';
 import 'package:chipotle_planner/data/seed_data.dart';
+import 'package:chipotle_planner/models/food_item.dart';
 import 'package:chipotle_planner/models/order_plan.dart';
 
 void main() {
@@ -72,5 +73,80 @@ void main() {
       db.insertOrderPlan(await makePlan(DateTime(2026, 12, 1))),
       throwsA(isA<DuplicatePlanDateException>()),
     );
+  });
+
+  group('food item CRUD', () {
+    test('adds, updates and deletes a food item', () async {
+      final id = await db.insertFoodItem(
+        const FoodItem(
+          name: 'Pollo Asado Bowl',
+          category: 'Entrees',
+          cost: 13.5,
+        ),
+      );
+      var items = await db.getFoodItems();
+      expect(items.length, seedFoodItems.length + 1);
+
+      await db.updateFoodItem(
+        const FoodItem(
+          name: 'Pollo Asado Bowl',
+          category: 'Entrees',
+          cost: 14,
+        ).copyWith(id: id),
+      );
+      items = await db.getFoodItems();
+      expect(items.firstWhere((i) => i.id == id).cost, 14);
+
+      await db.deleteFoodItem(id);
+      items = await db.getFoodItems();
+      expect(items.any((i) => i.id == id), isFalse);
+    });
+
+    test('deleting a food item keeps it in existing plans', () async {
+      final plan = await makePlan(DateTime(2026, 12, 1), itemCount: 1);
+      await db.insertOrderPlan(plan);
+      await db.deleteFoodItem(plan.items.first.foodItemId!);
+
+      final saved = (await db.getOrderPlanByDate(DateTime(2026, 12, 1)))!;
+      expect(saved.items.single.name, plan.items.first.name);
+      expect(saved.items.single.foodItemId, isNull);
+    });
+  });
+
+  group('order plan update/delete', () {
+    test('updates the date, target and items of a plan', () async {
+      final id = await db.insertOrderPlan(
+        await makePlan(DateTime(2026, 12, 1)),
+      );
+      final menu = await db.getFoodItems();
+
+      await db.updateOrderPlan(
+        OrderPlan(
+          id: id,
+          date: DateTime(2026, 12, 5),
+          targetCost: 50,
+          items: menu.skip(5).take(3).map(OrderPlanItem.fromFoodItem).toList(),
+        ),
+      );
+
+      expect(await db.getOrderPlanByDate(DateTime(2026, 12, 1)), isNull);
+      final updated = (await db.getOrderPlanByDate(DateTime(2026, 12, 5)))!;
+      expect(updated.id, id);
+      expect(updated.targetCost, 50);
+      expect(updated.items.length, 3);
+    });
+
+    test('deleting a plan removes it and its items', () async {
+      final id = await db.insertOrderPlan(
+        await makePlan(DateTime(2026, 12, 1)),
+      );
+      await db.deleteOrderPlan(id);
+
+      expect(await db.getOrderPlans(), isEmpty);
+      final raw = await (await db.database).query(
+        DatabaseHelper.tableOrderPlanItems,
+      );
+      expect(raw, isEmpty);
+    });
   });
 }

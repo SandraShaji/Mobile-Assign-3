@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/database_helper.dart';
 import '../models/order_plan.dart';
 import '../utils/formatters.dart';
+import 'edit_plan_screen.dart';
 import '../widgets/category_header.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/order_plan_card.dart';
 
 /// Finds the plan for a date and lists all plans, newest first.
@@ -73,6 +75,50 @@ class _PlansScreenState extends State<PlansScreen> {
     });
   }
 
+  /// Opens the edit screen for [plan]; lists refresh via the change listener.
+  Future<void> _editPlan(OrderPlan plan) async {
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => EditPlanScreen(plan: plan)));
+  }
+
+  /// Confirms, then deletes [plan] and its items.
+  Future<void> _deletePlan(OrderPlan plan) async {
+    final confirmed = await confirmDelete(
+      context,
+      title: 'Delete order plan?',
+      message: 'Delete the plan for ${formatDisplayDate(plan.date)}?',
+    );
+    if (!confirmed) return;
+    await _db.deleteOrderPlan(plan.id!);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Deleted plan for ${formatDisplayDate(plan.date)}.'),
+        ),
+      );
+  }
+
+  Widget _planCard(OrderPlan plan) {
+    return OrderPlanCard(
+      plan: plan,
+      actions: [
+        IconButton(
+          tooltip: 'Edit plan',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: () => _editPlan(plan),
+        ),
+        IconButton(
+          tooltip: 'Delete plan',
+          icon: const Icon(Icons.delete_outline),
+          onPressed: () => _deletePlan(plan),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -91,7 +137,7 @@ class _PlansScreenState extends State<PlansScreen> {
             child: Center(child: Text('No order plans saved yet.')),
           )
         else
-          for (final plan in _plans) OrderPlanCard(plan: plan),
+          for (final plan in _plans) _planCard(plan),
       ],
     );
   }
@@ -130,7 +176,7 @@ class _PlansScreenState extends State<PlansScreen> {
   Widget _buildQueryResult() {
     final result = _queryResult;
     if (result != null) {
-      return OrderPlanCard(plan: result);
+      return _planCard(result);
     }
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),

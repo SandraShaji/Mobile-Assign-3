@@ -10,7 +10,10 @@ import '../widgets/category_header.dart';
 
 /// Lets the user enter a daily target cost, pick a date and choose food items.
 class PlannerScreen extends StatefulWidget {
-  const PlannerScreen({super.key});
+  const PlannerScreen({super.key, this.planToEdit, this.onSaved});
+
+  final OrderPlan? planToEdit;
+  final VoidCallback? onSaved;
 
   @override
   State<PlannerScreen> createState() => _PlannerScreenState();
@@ -26,25 +29,46 @@ class _PlannerScreenState extends State<PlannerScreen> {
   bool _loading = true;
   bool _saving = false;
 
+  bool get _isEditing => widget.planToEdit != null;
+
   @override
   void initState() {
     super.initState();
-    _loadMenu();
+    final plan = widget.planToEdit;
+    if (plan != null) {
+      _selectedDate = plan.date;
+      _selection.targetCost = plan.targetCost;
+      _targetController.text = plan.targetCost.toStringAsFixed(2);
+    }
+    _db.changes.addListener(_loadMenu);
+    _loadMenu(initial: true);
   }
 
   @override
   void dispose() {
+    _db.changes.removeListener(_loadMenu);
     _targetController.dispose();
     super.dispose();
   }
 
-  /// Loads the food items from the database.
-  Future<void> _loadMenu() async {
+  /// Loads the menu and refreshes the selected items.
+  Future<void> _loadMenu({bool initial = false}) async {
     final items = await _db.getFoodItems();
     if (!mounted) return;
+    final byId = {for (final item in items) item.id: item};
+    final plan = widget.planToEdit;
     setState(() {
       _menu = items;
       _loading = false;
+      if (initial && plan != null) {
+        _selection.replaceAll(
+          plan.items.map((i) => byId[i.foodItemId]).whereType<FoodItem>(),
+        );
+      } else {
+        _selection.replaceAll(
+          _selection.items.map((i) => byId[i.id]).whereType<FoodItem>(),
+        );
+      }
     });
   }
 
@@ -108,6 +132,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
 
     final plan = OrderPlan(
+      id: widget.planToEdit?.id,
       date: _selectedDate,
       targetCost: target,
       items: _selection.items.map(OrderPlanItem.fromFoodItem).toList(),
@@ -115,13 +140,21 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
     setState(() => _saving = true);
     try {
-      await _db.insertOrderPlan(plan);
+      if (_isEditing) {
+        await _db.updateOrderPlan(plan);
+      } else {
+        await _db.insertOrderPlan(plan);
+      }
       if (!mounted) return;
       _showMessage(
-        'Order plan saved for ${formatDisplayDate(_selectedDate)} '
-        '(${formatMoney(plan.total)}).',
+        'Order plan ${_isEditing ? 'updated' : 'saved'} for '
+        '${formatDisplayDate(_selectedDate)} (${formatMoney(plan.total)}).',
       );
-      setState(_selection.clear);
+      if (_isEditing) {
+        widget.onSaved?.call();
+      } else {
+        setState(_selection.clear);
+      }
     } on DuplicatePlanDateException catch (e) {
       _showMessage(e.toString(), isError: true);
     } finally {
@@ -174,7 +207,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 key: const Key('savePlanButton'),
                 onPressed: _saving ? null : _savePlan,
                 icon: const Icon(Icons.save),
-                label: Text('Save plan (${_selection.items.length} items)'),
+                label: Text(
+                  '${_isEditing ? 'Update' : 'Save'} plan '
+                  '(${_selection.items.length} items)',
+                ),
               ),
             ),
           ],

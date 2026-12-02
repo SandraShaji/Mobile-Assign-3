@@ -131,6 +131,39 @@ class DatabaseHelper {
     return rows.map(FoodItem.fromMap).toList();
   }
 
+  /// Adds a new menu item and returns its generated id.
+  Future<int> insertFoodItem(FoodItem item) async {
+    final db = await database;
+    final id = await db.insert(tableFoodItems, item.toMap()..remove('id'));
+    _notifyChanged();
+    return id;
+  }
+
+  /// Updates the name, category and cost of an existing menu item.
+  Future<int> updateFoodItem(FoodItem item) async {
+    final db = await database;
+    final count = await db.update(
+      tableFoodItems,
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [item.id],
+    );
+    _notifyChanged();
+    return count;
+  }
+
+  /// Deletes a menu item; saved plans keep their copy of it.
+  Future<int> deleteFoodItem(int id) async {
+    final db = await database;
+    final count = await db.delete(
+      tableFoodItems,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _notifyChanged();
+    return count;
+  }
+
   /// Saves a new plan and its items in one transaction and returns its id.
   Future<int> insertOrderPlan(OrderPlan plan) async {
     final db = await database;
@@ -200,6 +233,45 @@ class DatabaseHelper {
       orderBy: 'id',
     );
     return rows.map(OrderPlanItem.fromMap).toList();
+  }
+
+  /// Replaces a plan's date, target and items in one transaction.
+  Future<void> updateOrderPlan(OrderPlan plan) async {
+    final db = await database;
+    try {
+      await db.transaction((txn) async {
+        await txn.update(
+          tableOrderPlans,
+          plan.toMap(),
+          where: 'id = ?',
+          whereArgs: [plan.id],
+        );
+        await txn.delete(
+          tableOrderPlanItems,
+          where: 'plan_id = ?',
+          whereArgs: [plan.id],
+        );
+        await _insertPlanItems(txn, plan.id!, plan.items);
+      });
+      _notifyChanged();
+    } on DatabaseException catch (e) {
+      if (e.isUniqueConstraintError()) {
+        throw DuplicatePlanDateException(plan.date);
+      }
+      rethrow;
+    }
+  }
+
+  /// Deletes a plan; its items are removed by ON DELETE CASCADE.
+  Future<int> deleteOrderPlan(int id) async {
+    final db = await database;
+    final count = await db.delete(
+      tableOrderPlans,
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    _notifyChanged();
+    return count;
   }
 
   void _notifyChanged() => changes.value++;

@@ -38,6 +38,12 @@ class OrderSelection {
 
   void clear() => _items.clear();
 
+  void replaceAll(Iterable<FoodItem> items) {
+    _items
+      ..clear()
+      ..addAll(items);
+  }
+
   double totalWith(FoodItem item) => _roundCents(total + item.cost);
 
   static double _roundCents(double value) => (value * 100).round() / 100;
