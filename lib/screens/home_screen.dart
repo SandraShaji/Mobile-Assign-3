@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/app_logo.dart';
 import 'menu_screen.dart';
 import 'planner_screen.dart';
+import 'plans_screen.dart';
 
 /// App shell with a bottom navigation bar to switch between tabs.
 class HomeScreen extends StatefulWidget {
@@ -15,7 +16,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tabIndex = 0;
 
-  static const List<Widget> _tabs = [MenuScreen(), PlannerScreen()];
+  static const List<Widget> _tabs = [
+    MenuScreen(),
+    PlannerScreen(),
+    PlansScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +47,10 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(
             icon: Icon(Icons.edit_calendar),
             label: 'Plan Order',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long),
+            label: 'My Plans',
           ),
         ],
       ),

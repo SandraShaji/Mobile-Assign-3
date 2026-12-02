@@ -4,9 +4,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:chipotle_planner/main.dart';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfiNoIsolate;
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase('$dir/chipotle_planner.db');
   });
 
   testWidgets('App shows the Chipotle Planner title and seeded menu', (

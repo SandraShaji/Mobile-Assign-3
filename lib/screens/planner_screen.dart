@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/database_helper.dart';
 import '../models/food_item.dart';
+import '../models/order_plan.dart';
 import '../models/order_selection.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -23,6 +24,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
   DateTime _selectedDate = DateUtils.dateOnly(DateTime.now());
   List<FoodItem> _menu = const [];
   bool _loading = true;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -89,6 +91,44 @@ class _PlannerScreenState extends State<PlannerScreen> {
     }
   }
 
+  /// Validates the selection and saves it as an order plan for the chosen date.
+  Future<void> _savePlan() async {
+    final target = _selection.targetCost;
+    if (target == null) {
+      _showMessage('Enter a target cost for the day first.', isError: true);
+      return;
+    }
+    if (_selection.isEmpty) {
+      _showMessage('Select at least one food item.', isError: true);
+      return;
+    }
+    if (_selection.isOverTarget) {
+      _showMessage('Your selection is over the target cost.', isError: true);
+      return;
+    }
+
+    final plan = OrderPlan(
+      date: _selectedDate,
+      targetCost: target,
+      items: _selection.items.map(OrderPlanItem.fromFoodItem).toList(),
+    );
+
+    setState(() => _saving = true);
+    try {
+      await _db.insertOrderPlan(plan);
+      if (!mounted) return;
+      _showMessage(
+        'Order plan saved for ${formatDisplayDate(_selectedDate)} '
+        '(${formatMoney(plan.total)}).',
+      );
+      setState(_selection.clear);
+    } on DuplicatePlanDateException catch (e) {
+      _showMessage(e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   void _showMessage(String text, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -110,7 +150,36 @@ class _PlannerScreenState extends State<PlannerScreen> {
         _buildInputs(),
         _buildSummaryBar(),
         Expanded(child: _buildItemList()),
+        _buildSaveBar(),
       ],
+    );
+  }
+
+  Widget _buildSaveBar() {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Row(
+          children: [
+            OutlinedButton(
+              onPressed: _selection.isEmpty
+                  ? null
+                  : () => setState(_selection.clear),
+              child: const Text('Clear'),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                key: const Key('savePlanButton'),
+                onPressed: _saving ? null : _savePlan,
+                icon: const Icon(Icons.save),
+                label: Text('Save plan (${_selection.items.length} items)'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -215,6 +284,6 @@ class _PlannerScreenState extends State<PlannerScreen> {
         ),
       );
     }
-    return ListView(padding: const EdgeInsets.only(bottom: 96), children: rows);
+    return ListView(children: rows);
   }
 }
